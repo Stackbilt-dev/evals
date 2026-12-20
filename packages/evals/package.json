@@ -1,6 +1,6 @@
 {
   "name": "@stackbilt/evals",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Edge-native evaluation framework for AI agents and classifiers. Runtime dependencies: Zod and @stackbilt/contracts.",
   "type": "module",
   "main": "./dist/index.js",
