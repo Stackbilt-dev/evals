@@ -23,7 +23,10 @@ custom scorer in the consuming repo.
 real user messages. Export yours to this folder to use it locally.
 
 The exception is `packages/evals/datasets/public/`, where files are tracked by git. Put only
-synthetic or sanitized datasets there.
+synthetic or sanitized datasets there, directly in that folder and not in subfolders.
+
+Other file types are not ignored. Don't commit eval reports: they include the raw input of
+failed cases.
 
 Do not commit product prompts, recipe corpora, private golden cases, benchmark
 evidence, competitive outputs, or product-specific scoring weights to this OSS

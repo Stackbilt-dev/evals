@@ -4,7 +4,7 @@ Thanks for your interest. Bug reports, questions and pull requests are welcome.
 
 ## Getting started
 
-You need Node 20 or later.
+Use a current release of Node 20, 22 or 24. The test tools need at least 20.19 or 22.12.
 
 ```bash
 git clone https://github.com/Stackbilt-dev/evals.git
@@ -26,7 +26,7 @@ npm run build
 npm audit --audit-level=high
 ```
 
-`npm run build` also type-checks the source, but not the test files.
+`npm run build` also type-checks `src`, but not the tests or the adapters.
 
 ## Pull requests
 
@@ -49,7 +49,9 @@ This is a public repo. Use only synthetic or sanitized data in issues, tests and
 1. Merge a pull request that updates the version and `CHANGELOG.md`.
 2. Check out the merge commit in a clean checkout, then run `npm ci`, `npm test` and
    `npm run build`.
-3. In `packages/evals`, run `npm pack --dry-run` and check that the file list is complete.
+3. In `packages/evals`, run `npm pack --dry-run` and check the file list. Expect `package.json` and a
+   `.js` and `.d.ts` file in `dist/` for each source module. The README, changelog and license
+   are not included yet ([#16](https://github.com/Stackbilt-dev/evals/issues/16)).
    Publishing does not build for you, so without step 2 it can ship an empty or old package
    ([#15](https://github.com/Stackbilt-dev/evals/issues/15)).
 4. Run `npm publish` there, then tag the commit and create a GitHub release.
