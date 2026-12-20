@@ -158,6 +158,12 @@ outputs, or failure transcripts. Its SHA-256 digest can also be placed in a sign
 Bundle as `eval:<name>`, allowing the same eval evidence to be independently verified and
 bound to a buyer-facing receipt.
 
+Check a received artifact with `verifyEvaluationReceiptArtifact(artifact)`. It returns
+`false` if the digest does not match the receipt, or if the artifact has an unknown field
+at any level. `EvaluationReceiptArtifactSchema` rejects unknown fields too. Creating a
+receipt throws if the gate, an evidence reference, or a native report's `summary` has an
+unknown field.
+
 The gate is mandatory and is never inferred from accuracy. A run can pass every case and
 still be blocked because human approval, provenance, cost, or another policy condition is
 missing.

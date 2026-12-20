@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EvaluationReceiptArtifactSchema,
   canonicalStringify,
   createEvaluationReceipt,
   createEvaluationReceiptFromNativeReport,
@@ -7,6 +8,7 @@ import {
   toEvaluationAuditEvent,
   verifyEvaluationReceiptArtifact,
 } from './receipt.js';
+import type { EvaluationReceiptArtifact } from './receipt.js';
 import type { EvalRunReport } from './types.js';
 
 const digest = (character: string) => character.repeat(64);
@@ -39,6 +41,32 @@ const options = {
   receiptId: '22222222-2222-4222-8222-222222222222',
   issuedAt: '2026-08-23T12:00:02.000Z',
 };
+
+/** An artifact that populates every object level, including the optional ones. */
+function fullArtifact(): Promise<EvaluationReceiptArtifact> {
+  const base = report();
+  return createEvaluationReceipt(
+    {
+      ...base,
+      summary: { ...base.summary, metrics: { coverage: { count: 1, sum: 1, avg: 1, min: 1, max: 1 } } },
+    },
+    { ...options, evidenceRefs: [{ kind: 'ci-run', uri: 'https://example.com/run/1' }] },
+  );
+}
+
+/** Add an own key (even `__proto__`) at a path, then round-trip through JSON as a received artifact would. */
+function withKey(artifact: EvaluationReceiptArtifact, path: Array<string | number>, key: string, value: unknown) {
+  const copy: unknown = structuredClone(artifact);
+  const target = path.reduce<any>((current, step) => current[step], copy);
+  Object.defineProperty(target, key, { value, enumerable: true, configurable: true, writable: true });
+  return JSON.parse(JSON.stringify(copy)) as EvaluationReceiptArtifact;
+}
+
+/** How downstream consumers verify: parse with the exported schema, then verify the parsed data. */
+async function parseThenVerify(raw: unknown): Promise<boolean> {
+  const parsed = EvaluationReceiptArtifactSchema.safeParse(raw);
+  return parsed.success && verifyEvaluationReceiptArtifact(parsed.data);
+}
 
 describe('evaluation receipts', () => {
   it('canonicalizes object keys while preserving array order', () => {
@@ -137,5 +165,110 @@ describe('evaluation receipts', () => {
     expect(event.payload.receipt_digest).toBe(artifact.digest);
     expect(event.payload).not.toHaveProperty('failures');
     expect(await sha256Canonical(artifact.receipt)).toBe(artifact.digest);
+  });
+});
+
+describe('unknown fields', () => {
+  const levels: Array<[string, Array<string | number>]> = [
+    ['artifact', []],
+    ['receipt', ['receipt']],
+    ['evaluation', ['receipt', 'evaluation']],
+    ['subject', ['receipt', 'subject']],
+    ['report', ['receipt', 'report']],
+    ['report.summary', ['receipt', 'report', 'summary']],
+    ['metrics entry', ['receipt', 'report', 'summary', 'metrics', 'coverage']],
+    ['gate', ['receipt', 'gate']],
+    ['evidence_refs item', ['receipt', 'evidence_refs', 0]],
+  ];
+  const cases = levels.flatMap(([level, path]) =>
+    ['claim', '__proto__', 'constructor', 'prototype'].map((key) => ({ level, path, key })));
+
+  it('verifies the untouched artifact both ways', async () => {
+    const artifact = JSON.parse(JSON.stringify(await fullArtifact()));
+    expect(await verifyEvaluationReceiptArtifact(artifact)).toBe(true);
+    expect(await parseThenVerify(artifact)).toBe(true);
+  });
+
+  it('rejects an added claim whatever its value (issue #8)', async () => {
+    const artifact = await createEvaluationReceipt(report(), options);
+    for (const exit_code of [0, 1]) {
+      const claimed = { ...artifact, claim: { exit_code } };
+      expect(await verifyEvaluationReceiptArtifact(claimed)).toBe(false);
+      expect(await parseThenVerify(claimed)).toBe(false);
+    }
+  });
+
+  it.each(cases)('verify rejects $key on $level', async ({ path, key }) => {
+    const raw = withKey(await fullArtifact(), path, key, { exit_code: 0 });
+    expect(await verifyEvaluationReceiptArtifact(raw)).toBe(false);
+  });
+
+  it.each(cases)('the exported schema rejects $key on $level', async ({ path, key }) => {
+    const raw = withKey(await fullArtifact(), path, key, { exit_code: 0 });
+    expect(await parseThenVerify(raw)).toBe(false);
+    expect(EvaluationReceiptArtifactSchema.safeParse(raw).error?.issues)
+      .toMatchObject([{ code: 'unrecognized_keys', keys: [key], path }]);
+  });
+
+  // Metric names are free-form, so an added one is caught by the digest. zod
+  // drops a `__proto__` name from records, which would hide it from the digest.
+  it.each(['added', '__proto__', 'constructor', 'prototype'])('rejects an added metric named %s', async (name) => {
+    const raw = withKey(
+      await fullArtifact(),
+      ['receipt', 'report', 'summary', 'metrics'],
+      name,
+      { count: 1, sum: 1, avg: 1, min: 1, max: 1 },
+    );
+    expect(await verifyEvaluationReceiptArtifact(raw)).toBe(false);
+    expect(await parseThenVerify(raw)).toBe(false);
+  });
+
+  it('still reads a private report that carries extra fields, and keeps them out of the receipt', async () => {
+    const coverage = { count: 1, sum: 1, avg: 1, min: 1, max: 1 };
+    const base = report();
+    const extended = {
+      ...base,
+      note: 'private',
+      summary: { ...base.summary, note: 'private', metrics: { coverage: { ...coverage, note: 'private' } } },
+    };
+    const artifact = await createEvaluationReceipt(extended, options);
+
+    expect(JSON.stringify(artifact)).not.toContain('private');
+    expect(artifact.receipt.report.summary.metrics).toEqual({ coverage });
+    expect(await verifyEvaluationReceiptArtifact(artifact)).toBe(true);
+  });
+
+  it('refuses to issue a receipt when a gate, evidence ref or native summary has an unknown field', async () => {
+    const { summary, ...rest } = report();
+    const issue = (overrides: { gate?: object; evidence?: object; summary?: object }) =>
+      createEvaluationReceiptFromNativeReport({ framework: 'native' }, {
+        runId: rest.run_id,
+        runner: rest.runner,
+        startedAt: rest.started_at,
+        finishedAt: rest.finished_at,
+        summary: { ...summary, ...overrides.summary },
+      }, {
+        ...options,
+        gate: { ...options.gate, ...overrides.gate },
+        evidenceRefs: [{ kind: 'ci-run', uri: 'https://example.com/run/1', ...overrides.evidence }],
+      });
+
+    await expect(issue({})).resolves.toBeDefined();
+    await expect(issue({ gate: { approver: 'x' } })).rejects.toThrow('approver');
+    await expect(issue({ evidence: { label: 'x' } })).rejects.toThrow('label');
+    await expect(issue({ summary: { skipped: 1 } })).rejects.toThrow('skipped');
+  });
+
+  it('does not project an artifact with unknown fields into an audit event', async () => {
+    const raw = withKey(await fullArtifact(), ['receipt', 'gate'], 'approver', 'x');
+    expect(() => toEvaluationAuditEvent(raw, { namespace: 'n', actor: 'a' })).toThrow('approver');
+  });
+
+  it('covers an own __proto__ key when hashing a native report', async () => {
+    const first = JSON.parse('{"b":1,"__proto__":{"passed":true}}');
+    const second = JSON.parse('{"b":1,"__proto__":{"passed":false}}');
+
+    expect(canonicalStringify(first)).toBe('{"__proto__":{"passed":true},"b":1}');
+    expect(await sha256Canonical(first)).not.toBe(await sha256Canonical(second));
   });
 });
