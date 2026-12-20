@@ -12,23 +12,25 @@ Existing eval frameworks (OpenAI Evals, lm-evaluation-harness, Promptfoo) assume
 - Multi-executor dispatch pipelines
 - Sub-50ms CPU budgets on Workers
 
-This repo provides the dataset format and runner protocol. Adapters for specific systems (classify-cast, BizOps, etc.) live in their respective private repos.
+This repo provides the dataset format, the runner, and evaluation receipts. It includes one example adapter, [`classify-cast`](packages/evals/adapters/classify-cast), which is not part of the npm package. Write your own adapter as a function that takes an input and returns a promise of the output.
 
 ## Packages
 
 | Package | Description |
 |---|---|
-| `@stackbilt/evals` | Core schemas (Zod) + async runner |
+| [`@stackbilt/evals`](https://www.npmjs.com/package/@stackbilt/evals) | Core schemas (Zod), async runner, evaluation receipts, graded-run mapping |
+
+See the [changelog](CHANGELOG.md) for breaking changes and upgrade notes.
 
 ## Dataset format
 
 `.jsonl` — one `EvalCase` per line:
 
 ```json
-{"id":"uuid","input":"user message","expected":"intent_class"}
+{"id":"11111111-1111-4111-8111-111111111111","input":"user message","expected":"intent_class"}
 ```
 
-`expected` may be any JSON value. Classification datasets usually store a
+`id` must be a UUID. `expected` may be any JSON value. Classification datasets usually store a
 string label; structured-output datasets can store objects or arrays.
 
 ## Quick start
@@ -38,6 +40,11 @@ npm install @stackbilt/evals
 ```
 
 The exported schemas are Zod 4 schemas (Zod 3 in 0.2.2 and earlier).
+
+The package imports Node's `crypto`, `fs` and `readline`. On Cloudflare Workers, turn on the
+`nodejs_compat` flag and use a compatibility date of 2024-09-23 or later. There, pass
+`loadDataset` an array of JSON lines. File paths do not work on Workers, and may give an empty
+dataset without an error.
 
 ```typescript
 import { loadDataset, runEval, exactMatch } from '@stackbilt/evals';
@@ -140,13 +147,15 @@ be a full commit SHA: exactly 40 lowercase hex characters. Abbreviated SHAs are 
 The receipt digest covers `subject.commit`. Versions 0.2.2 and earlier do not know this
 field, so `verifyEvaluationReceiptArtifact` returns `false` there for a valid receipt that
 has it, and `toEvaluationAuditEvent` drops the commit without an error. Upgrade verifiers and
-audit-event writers before you issue receipts with a commit. Receipts without one are not
-affected.
+audit-event writers before you issue receipts with a commit. The [changelog](CHANGELOG.md) lists
+the other compatibility limits.
 
 Frameworks with their own report contract can bind that native report without translating
 or exposing its private fields:
 
 ```typescript
+import { createEvaluationReceiptFromNativeReport } from '@stackbilt/evals';
+
 const artifact = await createEvaluationReceiptFromNativeReport(
   nativeReport,
   {
@@ -212,6 +221,10 @@ Product-specific prompts, private corpora, golden cases, benchmark evidence,
 competitive outputs, and scoring weights belong in private product repos. Keep
 those datasets out of this package and publish only sanitized or synthetic
 fixtures here.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and the release steps.
 
 ## License
 

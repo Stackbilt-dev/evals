@@ -45,3 +45,16 @@ under Breaking. 0.2.1 and earlier also reject receipts that omit latency percent
 
 Receipts issued by 0.2.2 still verify, unless they contain a timestamp without seconds or an
 integer beyond the safe range.
+
+## 0.2.2 - 2026-08-23
+
+- Latency percentiles are optional in receipts, so unmeasured latency can be left out. (#7)
+
+## 0.2.1 - 2026-08-23
+
+- Added `createEvaluationReceiptFromNativeReport`, which issues a receipt for a report from
+  another framework without exposing its private fields. (#6)
+
+## 0.2.0 - 2026-08-23
+
+- First release on npm: datasets, the runner, custom scorers and evaluation receipts.

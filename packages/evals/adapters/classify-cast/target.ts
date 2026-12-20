@@ -5,7 +5,7 @@
  * intent_class string. Compatible with the Target type in runner.ts.
  *
  * Required env:
- *   AEGIS_URL   — e.g. https://aegis-web.blue-pine-edf6.workers.dev
+ *   AEGIS_URL   — e.g. https://your-worker.example.workers.dev
  *   AEGIS_TOKEN — Bearer token matching the worker's AEGIS_TOKEN secret
  */
 
