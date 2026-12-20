@@ -178,6 +178,31 @@ The gate is mandatory and is never inferred from accuracy. A run can pass every 
 still be blocked because human approval, provenance, cost, or another policy condition is
 missing.
 
+## Graded run reports
+
+`toGradedRunReport` maps a report to the shared `GradedRunReport` contract from
+[`@stackbilt/contracts`](https://www.npmjs.com/package/@stackbilt/contracts). The eval
+report format itself does not change.
+
+```typescript
+import { toGradedRunReport } from '@stackbilt/evals';
+
+const graded = toGradedRunReport(report, { runName: 'classify-cast-nightly' });
+```
+
+The mapping leaves some things out, so keep the original report:
+
+- Latency is omitted. The contract needs min, max and mean, and eval reports do not record them.
+- Failures are omitted. The contract's `cases` list means every case, and eval reports keep only the failed ones.
+- Accuracy and pass rate are omitted for an empty run.
+
+`errored` and `skipped` are always 0, because eval reports have no such outcomes. The
+function throws if a value does not fit the contract, such as a dataset name over 240
+characters.
+
+The output has no raw inputs or outputs, but it is not sanitized. Names and dataset paths
+are copied as they are, so check them before you publish it.
+
 ## OSS/private boundary
 
 This repository carries generic eval primitives, runner behavior, public schemas,

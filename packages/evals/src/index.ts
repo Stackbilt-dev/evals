@@ -17,6 +17,8 @@ export {
   MetricSummarySchema,
   ScorerResultSchema,
 } from './types.js';
+export { toGradedRunReport } from './graded-run.js';
+export type { ToGradedRunReportOptions } from './graded-run.js';
 export {
   DigestSchema,
   EvaluationGateSchema,
