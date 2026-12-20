@@ -139,8 +139,9 @@ be a full commit SHA: exactly 40 lowercase hex characters. Abbreviated SHAs are 
 
 The receipt digest covers `subject.commit`. Versions 0.2.2 and earlier do not know this
 field, so `verifyEvaluationReceiptArtifact` returns `false` there for a valid receipt that
-has it. Upgrade verifiers before you issue receipts with a commit. Receipts without one
-are not affected.
+has it, and `toEvaluationAuditEvent` drops the commit without an error. Upgrade verifiers and
+audit-event writers before you issue receipts with a commit. Receipts without one are not
+affected.
 
 Frameworks with their own report contract can bind that native report without translating
 or exposing its private fields:
