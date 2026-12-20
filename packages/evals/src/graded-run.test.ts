@@ -122,6 +122,12 @@ describe('toGradedRunReport', () => {
     expect(() => map('', 'r', 'n')).toThrow(/dataset/);
   });
 
+  it('throws a ZodError for a source that is not an EvalRunReport', async () => {
+    const { summary: _summary, ...withoutSummary } = await runWithFailureAndMetrics();
+    expect(() => toGradedRunReport(withoutSummary as EvalRunReport, { runName: 'nightly' }))
+      .toThrow(expect.objectContaining({ issues: [expect.objectContaining({ path: ['summary'] })] }));
+  });
+
   it('throws when counts do not add up instead of calling the rest skipped', async () => {
     const report = await runWithFailureAndMetrics();
     const summary = { ...report.summary, total: 5 };

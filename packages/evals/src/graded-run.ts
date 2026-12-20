@@ -32,6 +32,10 @@ export interface ToGradedRunReportOptions {
  * a run id that is not an RFC 9562 UUID, or counts that do not add up to the
  * total. Nothing is truncated or adjusted to fit.
  *
+ * Fields an EvalRunReport does not define are ignored, so an extra error count in
+ * `summary` still maps to `errored: 0`. Rates are copied without checking them
+ * against the counts.
+ *
  * The output has no inputs, outputs or failure details, but it is not sanitized.
  * The run name, dataset name or path, runner and metric names are copied as they
  * are. Check them before you publish the result.
