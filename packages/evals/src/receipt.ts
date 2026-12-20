@@ -1,17 +1,28 @@
 import { z } from 'zod';
-import { EvalRunReportSchema } from './types.js';
-import type { EvalRunReport } from './types.js';
+import { EvalRunReportSchema, MetricSummarySchema } from './types.js';
+import type { EvalRunReport, MetricSummary } from './types.js';
 
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 
 export const DigestSchema = z.string().regex(SHA256_HEX, 'expected a lowercase SHA-256 hex digest');
 
-export const EvaluationGateSchema = z.object({
+// Every object in a receipt is strict. A stripped field would be missing from
+// the digest, so a receipt carrying one would verify without covering it.
+
+export const EvaluationGateSchema = z.strictObject({
   /** Deployment is a policy decision, deliberately separate from eval pass/fail. */
   decision: z.enum(['allow', 'block', 'review']),
   policy: z.string().min(1),
   reasons: z.array(z.string().min(1)).default([]),
 });
+
+/** zod silently drops a `__proto__` key from records, so reject it up front. */
+const ReceiptMetricsSchema = z.preprocess((metrics: Record<string, MetricSummary>, ctx) => {
+  if (Object.hasOwn(metrics ?? {}, '__proto__')) {
+    ctx.addIssue({ code: 'unrecognized_keys', keys: ['__proto__'], input: metrics });
+  }
+  return metrics;
+}, z.record(z.string(), MetricSummarySchema.strict()));
 
 /**
  * Public aggregate shared across eval frameworks. Latency percentiles are
@@ -21,7 +32,8 @@ export const EvaluationReceiptSummarySchema = EvalRunReportSchema.shape.summary.
   p50_latency_ms: z.number().nonnegative().optional(),
   p90_latency_ms: z.number().nonnegative().optional(),
   p95_latency_ms: z.number().nonnegative().optional(),
-});
+  metrics: ReceiptMetricsSchema.optional(),
+}).strict();
 
 /** Public projection required to bind a framework-native private report. */
 export const EvaluationReportBindingSchema = z.object({
@@ -32,22 +44,22 @@ export const EvaluationReportBindingSchema = z.object({
   summary: EvaluationReceiptSummarySchema,
 });
 
-export const EvaluationReceiptSchema = z.object({
+export const EvaluationReceiptSchema = z.strictObject({
   schema_version: z.literal('evaluation-receipt.v1'),
   receipt_id: z.guid(),
   issued_at: z.string().datetime(),
-  evaluation: z.object({
+  evaluation: z.strictObject({
     name: z.string().min(1),
     version: z.string().min(1).optional(),
     dataset_digest: DigestSchema,
     rubric_digest: DigestSchema.optional(),
   }),
-  subject: z.object({
+  subject: z.strictObject({
     name: z.string().min(1),
     version: z.string().min(1),
     artifact_digest: DigestSchema.optional(),
   }),
-  report: z.object({
+  report: z.strictObject({
     run_id: z.guid(),
     digest: DigestSchema,
     started_at: z.string().datetime(),
@@ -56,14 +68,14 @@ export const EvaluationReceiptSchema = z.object({
   }),
   runner: z.string().min(1),
   gate: EvaluationGateSchema,
-  evidence_refs: z.array(z.object({
+  evidence_refs: z.array(z.strictObject({
     kind: z.string().min(1),
     uri: z.string().min(1),
     digest: DigestSchema.optional(),
   })).optional(),
 });
 
-export const EvaluationReceiptArtifactSchema = z.object({
+export const EvaluationReceiptArtifactSchema = z.strictObject({
   receipt: EvaluationReceiptSchema,
   digest: DigestSchema,
 });
@@ -102,7 +114,8 @@ export function canonicalStringify(value: unknown): string {
     if (current === null || typeof current !== 'object') return current;
     if (Array.isArray(current)) return current.map(canonicalize);
 
-    const sorted: Record<string, unknown> = {};
+    // No prototype, so an own `__proto__` key is kept like any other.
+    const sorted: Record<string, unknown> = Object.create(null);
     for (const key of Object.keys(current as Record<string, unknown>).sort()) {
       const item = (current as Record<string, unknown>)[key];
       if (item !== undefined) sorted[key] = canonicalize(item);
