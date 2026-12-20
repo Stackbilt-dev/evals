@@ -272,3 +272,97 @@ describe('unknown fields', () => {
     expect(await sha256Canonical(first)).not.toBe(await sha256Canonical(second));
   });
 });
+
+describe('subject.commit', () => {
+  const commit = '0123456789abcdef0123456789abcdef01234567';
+  const withCommit = (value: unknown) => ({
+    ...options,
+    subject: { ...options.subject, commit: value as string },
+  });
+
+  /** An artifact whose digest matches its content, so only the schema can reject it. */
+  async function selfConsistentArtifact(value: unknown) {
+    const { receipt } = await createEvaluationReceipt(report(), options);
+    const changed = { ...receipt, subject: { ...receipt.subject, commit: value as string } };
+    return { receipt: changed, digest: await sha256Canonical(changed) };
+  }
+
+  const invalid: Array<[string, unknown]> = [
+    ['an abbreviated SHA', commit.slice(0, 7)],
+    ['39 characters', commit.slice(0, 39)],
+    ['41 characters', `${commit}0`],
+    ['a 64-character SHA-256', digest('a')],
+    ['uppercase hex', commit.toUpperCase()],
+    ['one uppercase character', commit.replace('a', 'A')],
+    ['a non-hex character', commit.replace('a', 'g')],
+    ['an empty string', ''],
+    ['leading whitespace', ` ${commit}`],
+    ['trailing whitespace', `${commit} `],
+    ['a trailing newline', `${commit}\n`],
+    ['a valid SHA on one of several lines', `x\n${commit}\ny`],
+    ['null', null],
+  ];
+
+  it.each(invalid)('does not create a receipt with %s', async (_name, value) => {
+    await expect(createEvaluationReceipt(report(), withCommit(value)))
+      .rejects.toMatchObject({ issues: [{ path: ['subject', 'commit'] }] });
+  });
+
+  it.each(invalid)('does not parse or verify an artifact with %s', async (_name, value) => {
+    const artifact = await selfConsistentArtifact(value);
+    expect(EvaluationReceiptArtifactSchema.safeParse(artifact).error?.issues)
+      .toMatchObject([{ path: ['receipt', 'subject', 'commit'] }]);
+    expect(await verifyEvaluationReceiptArtifact(artifact)).toBe(false);
+    expect(() => toEvaluationAuditEvent(artifact, { namespace: 'n', actor: 'a' })).toThrow();
+  });
+
+  it('carries a full SHA into the receipt and the audit event', async () => {
+    const artifact = await createEvaluationReceipt(report(), withCommit(commit));
+    const subject = {
+      name: 'tarotscript/classify-cast',
+      version: '1.42.0',
+      commit,
+      artifact_digest: digest('b'),
+    };
+
+    expect(artifact.receipt.subject).toEqual(subject);
+    expect(await verifyEvaluationReceiptArtifact(JSON.parse(JSON.stringify(artifact)))).toBe(true);
+    expect(toEvaluationAuditEvent(artifact, { namespace: 'n', actor: 'a' }).payload.subject)
+      .toEqual(subject);
+  });
+
+  it('covers the commit with the receipt digest', async () => {
+    const artifact = await createEvaluationReceipt(report(), withCommit(commit));
+
+    const changed = structuredClone(artifact);
+    changed.receipt.subject.commit = 'f'.repeat(40);
+    expect(await verifyEvaluationReceiptArtifact(changed)).toBe(false);
+
+    const removed = structuredClone(artifact);
+    delete removed.receipt.subject.commit;
+    expect(await verifyEvaluationReceiptArtifact(removed)).toBe(false);
+
+    const added = await createEvaluationReceipt(report(), options);
+    added.receipt.subject.commit = commit;
+    expect(await verifyEvaluationReceiptArtifact(added)).toBe(false);
+  });
+
+  it.each([
+    ['omitted', options],
+    ['undefined', withCommit(undefined)],
+  ])('leaves the receipt and digest unchanged when %s', async (_name, input) => {
+    const artifact = await createEvaluationReceipt(report(), input);
+
+    expect(Object.keys(artifact.receipt.subject)).not.toContain('commit');
+    // Literal digest produced for these inputs by the published 0.2.2 package.
+    expect(artifact.digest).toBe('91dc3295ada702f3cae1fabf9d4a2179a068ab27ed2f0243820f7d0fe9a4161f');
+  });
+
+  it('still accepts an abbreviated SHA in subject.version', async () => {
+    const artifact = await createEvaluationReceipt(report(), {
+      ...options,
+      subject: { ...options.subject, version: 'abc1234' },
+    });
+    expect(await verifyEvaluationReceiptArtifact(artifact)).toBe(true);
+  });
+});
