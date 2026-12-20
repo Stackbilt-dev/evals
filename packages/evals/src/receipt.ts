@@ -25,7 +25,7 @@ export const EvaluationReceiptSummarySchema = EvalRunReportSchema.shape.summary.
 
 /** Public projection required to bind a framework-native private report. */
 export const EvaluationReportBindingSchema = z.object({
-  runId: z.string().uuid(),
+  runId: z.guid(),
   runner: z.string().min(1),
   startedAt: z.string().datetime(),
   finishedAt: z.string().datetime(),
@@ -34,7 +34,7 @@ export const EvaluationReportBindingSchema = z.object({
 
 export const EvaluationReceiptSchema = z.object({
   schema_version: z.literal('evaluation-receipt.v1'),
-  receipt_id: z.string().uuid(),
+  receipt_id: z.guid(),
   issued_at: z.string().datetime(),
   evaluation: z.object({
     name: z.string().min(1),
@@ -48,7 +48,7 @@ export const EvaluationReceiptSchema = z.object({
     artifact_digest: DigestSchema.optional(),
   }),
   report: z.object({
-    run_id: z.string().uuid(),
+    run_id: z.guid(),
     digest: DigestSchema,
     started_at: z.string().datetime(),
     finished_at: z.string().datetime(),

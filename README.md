@@ -37,6 +37,8 @@ string label; structured-output datasets can store objects or arrays.
 npm install @stackbilt/evals
 ```
 
+The exported schemas are Zod 4 schemas (Zod 3 in 0.2.2 and earlier).
+
 ```typescript
 import { loadDataset, runEval, exactMatch } from '@stackbilt/evals';
 
