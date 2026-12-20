@@ -26,6 +26,9 @@ describe('compatibility with data produced by 0.2.2', () => {
     expect(saved.failures[0]).not.toHaveProperty('actual');
 
     expect(EvalRunReportSchema.safeParse(saved).success).toBe(true);
+
+    const { expected: _expected, ...withoutExpected } = saved.failures[0];
+    expect(EvalRunReportSchema.safeParse({ ...saved, failures: [withoutExpected] }).success).toBe(true);
     const artifact = await createEvaluationReceipt({ ...saved, run_id: legacyId }, {
       evaluation: { name: 'synthetic', datasetDigest: 'a'.repeat(64) },
       subject: { name: 'target', version: '1.0.0' },
