@@ -9,7 +9,10 @@ Changes to `@stackbilt/evals`.
 If you plan to set `subject.commit`, first upgrade everything that verifies receipts or
 writes audit events. In 0.2.2 and earlier, `verifyEvaluationReceiptArtifact` returns `false`
 for a valid receipt that has a commit, and `toEvaluationAuditEvent` drops the commit without
-an error. Receipts without a commit verify in both directions.
+an error.
+
+Receipts without a commit verify in both directions between 0.2.2 and 0.3.0, except as noted
+under Breaking. 0.2.1 and earlier also reject receipts that omit latency percentiles.
 
 ### Breaking
 
@@ -40,4 +43,5 @@ an error. Receipts without a commit verify in both directions.
 - `canonicalStringify` and `sha256Canonical` now cover an own `__proto__` key. Digests of
   other data are unchanged. (#11)
 
-Receipts issued by 0.2.2 still verify.
+Receipts issued by 0.2.2 still verify, unless they contain a timestamp without seconds or an
+integer beyond the safe range.
