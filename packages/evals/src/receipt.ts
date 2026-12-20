@@ -3,6 +3,7 @@ import { EvalRunReportSchema, MetricSummarySchema } from './types.js';
 import type { EvalRunReport, MetricSummary } from './types.js';
 
 const SHA256_HEX = /^[0-9a-f]{64}$/;
+const COMMIT_SHA_HEX = /^[0-9a-f]{40}$/;
 
 export const DigestSchema = z.string().regex(SHA256_HEX, 'expected a lowercase SHA-256 hex digest');
 
@@ -57,6 +58,7 @@ export const EvaluationReceiptSchema = z.strictObject({
   subject: z.strictObject({
     name: z.string().min(1),
     version: z.string().min(1),
+    commit: z.string().regex(COMMIT_SHA_HEX, 'expected a full 40-character lowercase commit SHA').optional(),
     artifact_digest: DigestSchema.optional(),
   }),
   report: z.strictObject({
@@ -96,6 +98,8 @@ export interface CreateEvaluationReceiptOptions {
   subject: {
     name: string;
     version: string;
+    /** Full 40-character lowercase commit SHA. Abbreviated SHAs are rejected. */
+    commit?: string;
     artifactDigest?: string;
   };
   gate: EvaluationGate;
@@ -176,6 +180,7 @@ export async function createEvaluationReceiptFromNativeReport(
     subject: {
       name: options.subject.name,
       version: options.subject.version,
+      ...(options.subject.commit !== undefined && { commit: options.subject.commit }),
       artifact_digest: options.subject.artifactDigest,
     },
     report: {

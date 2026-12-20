@@ -118,6 +118,7 @@ const artifact = await createEvaluationReceipt(report, {
   subject: {
     name: 'tarotscript/classify-cast',
     version: '1.42.0',
+    commit: '0123456789abcdef0123456789abcdef01234567',
   },
   gate: {
     decision: 'allow',
@@ -132,6 +133,15 @@ const event = toEvaluationAuditEvent(artifact, {
   actor: 'ci:tarotscript',
 });
 ```
+
+`subject.version` is any non-empty string. `subject.commit` is optional. When set, it must
+be a full commit SHA: exactly 40 lowercase hex characters. Abbreviated SHAs are rejected.
+
+The receipt digest covers `subject.commit`. Versions 0.2.2 and earlier do not know this
+field, so `verifyEvaluationReceiptArtifact` returns `false` there for a valid receipt that
+has it, and `toEvaluationAuditEvent` drops the commit without an error. Upgrade verifiers and
+audit-event writers before you issue receipts with a commit. Receipts without one are not
+affected.
 
 Frameworks with their own report contract can bind that native report without translating
 or exposing its private fields:
