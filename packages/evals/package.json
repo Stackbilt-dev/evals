@@ -1,7 +1,7 @@
 {
   "name": "@stackbilt/evals",
   "version": "0.2.2",
-  "description": "Edge-native evaluation framework for AI agents and classifiers. Zero runtime dependencies beyond Zod.",
+  "description": "Edge-native evaluation framework for AI agents and classifiers. Runtime dependencies: Zod and @stackbilt/contracts.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -20,6 +20,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@stackbilt/contracts": "^0.14.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
