@@ -2,6 +2,13 @@
 
 Changes to `@stackbilt/evals`.
 
+## Unreleased
+
+### Breaking
+
+`loadDataset(path)` now throws if the file stream yields no cases, including empty and
+whitespace-only files. Pass `[]` directly to load an intentionally empty dataset.
+
 ## 0.3.0 - 2026-12-20
 
 ### Upgrade order

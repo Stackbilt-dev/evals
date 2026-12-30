@@ -44,6 +44,9 @@ export async function loadDataset<TExpected = unknown>(
     if (!line.trim()) continue;
     cases.push(EvalCaseSchema.parse(JSON.parse(line)) as EvalCase<TExpected>);
   }
+  if (cases.length === 0) {
+    throw new Error('Dataset file yielded no cases. Check the file contents or pass an array of JSON lines to loadDataset.');
+  }
   return cases;
 }
 

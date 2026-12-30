@@ -43,8 +43,12 @@ The exported schemas are Zod 4 schemas (Zod 3 in 0.2.2 and earlier).
 
 The package imports Node's `crypto`, `fs` and `readline`. On Cloudflare Workers, turn on the
 `nodejs_compat` flag and use a compatibility date of 2024-09-23 or later. There, pass
-`loadDataset` an array of JSON lines. File paths do not work on Workers, and may give an empty
-dataset without an error.
+`loadDataset` an array of JSON lines instead of a file path. Some Workers runtimes can end a
+file stream without yielding any lines.
+
+On any runtime, `loadDataset(path)` skips blank lines and throws if no cases were read.
+This includes empty and whitespace-only files on Node. If you intend to load zero cases,
+pass `[]` instead.
 
 ```typescript
 import { loadDataset, runEval, exactMatch } from '@stackbilt/evals';

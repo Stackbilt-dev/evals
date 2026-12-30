@@ -1,3 +1,6 @@
+import { mkdtemp, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { exactMatch, loadDataset, runEval } from './runner.js';
 import { EvalCaseSchema } from './types.js';
@@ -116,6 +119,35 @@ describe('runEval', () => {
 });
 
 describe('loadDataset', () => {
+  async function loadFile(contents: string) {
+    const dir = await mkdtemp(join(tmpdir(), 'evals-'));
+    const path = join(dir, 'cases.jsonl');
+    await writeFile(path, contents);
+    try {
+      return await loadDataset(path);
+    } finally {
+      await unlink(path);
+      await rmdir(dir);
+    }
+  }
+
+  it.each(['', '  \r\n\t\n'])('rejects a file stream with no cases: %j', async (contents) => {
+    await expect(loadFile(contents)).rejects.toThrow(/no cases.*array of JSON lines/i);
+  });
+
+  it('still skips blank lines around a case in a file', async () => {
+    const line = JSON.stringify({
+      id: '55555555-5555-4555-8555-555555555555',
+      input: 'file case',
+      expected: 'yes',
+    });
+    expect(await loadFile(`\r\n${line}\r\n  \n`)).toEqual(await loadDataset([line]));
+  });
+
+  it('allows an explicitly empty array', async () => {
+    await expect(loadDataset([])).resolves.toEqual([]);
+  });
+
   it('loads structured expected values from jsonl lines', async () => {
     const dataset = await loadDataset<{ answer: string }>([
       JSON.stringify({
